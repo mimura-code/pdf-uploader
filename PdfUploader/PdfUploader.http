@@ -1,0 +1,6 @@
+@PdfUploader_HostAddress = http://localhost:5119
+
+GET {{PdfUploader_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

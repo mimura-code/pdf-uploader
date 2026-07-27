@@ -1,0 +1,212 @@
+﻿<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <title>新横浜 アップローダー</title>
+    <style>
+        body {
+            background-color: #fcf2d9;
+            font-family: sans-serif;
+            margin: 20px;
+            font-size: 14px;
+        }
+
+        h1 {
+            font-size: 22px;
+            margin: 10px 0;
+        }
+
+        .notice-box {
+            border: 4px solid #f6c800;
+            background-color: #fff;
+            padding: 15px;
+            margin: 15px 0;
+            font-weight: bold;
+        }
+
+            .notice-box p {
+                margin: 5px 0;
+            }
+
+        .text-red {
+            color: red;
+        }
+
+        .text-blue {
+            color: blue;
+        }
+
+        .upload-form {
+            margin-bottom: 20px;
+            line-height: 2.2;
+        }
+
+            .upload-form input[type="text"] {
+                padding: 2px 5px;
+            }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            background-color: white;
+            border: 1px solid #aaa;
+        }
+
+        th {
+            background-color: #8c5523;
+            color: white;
+            padding: 6px;
+            font-size: 13px;
+            border: 1px solid #663300;
+        }
+
+        td {
+            padding: 6px;
+            border: 1px solid #ccc;
+            text-align: center;
+            font-size: 13px;
+        }
+
+        .url-input {
+            width: 95%;
+            padding: 3px;
+            font-size: 12px;
+            border: 1px solid #999;
+            background-color: #f9f9f9;
+        }
+
+        .file-link {
+            color: #0000cc;
+            text-decoration: underline;
+            cursor: pointer;
+        }
+
+        .btn-delete {
+            color: red;
+            cursor: pointer;
+            border: none;
+            background: none;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>新横浜 アップローダー</h1>
+    <p>・ご利用において必ず「利用規約/使い方」をお読みになってください。</p>
+
+    <div class="notice-box">
+        <p><span class="text-red">■携帯などＵＲＬを短くしたい時 ⇒ </span><a href="#" class="text-blue">URL短縮ツール</a></p>
+        <p><span class="text-red">■決済の明細、契約書など個人情報が強いものは、下の【暗証キー】<input type="text" style="width:60px;">にパスワードを入力して、アップして下さい。</span></p>
+        <p><span class="text-red"> お客様には、ＵＲＬと合わせてパスワードも通知して下さい。</span></p>
+    </div>
+
+    <form id="uploadForm" class="upload-form">
+        ファイル <input type="file" id="fileInput" accept="application/pdf" required> (最大容量: 512000KB)<br>
+        コメント <input type="text" id="commentInput" style="width: 200px;"> <button type="button" onclick="uploadFile()">送信する</button> (全角で最大30字まで)<br>
+        削除キー <input type="text" id="deleteKeyInput" style="width: 80px;"> (ファイルを削除するためのもの)<br>
+        暗証キー <input type="text" id="passKeyInput" style="width: 80px;"> (ダウンロードにパスワードをかける場合)
+    </form>
+
+    <table>
+        <thead>
+            <tr>
+                <th style="width: 10%;">ファイル</th>
+                <th style="width: 35%;">URL</th>
+                <th style="width: 8%;">容量</th>
+                <th style="width: 15%;">コメント</th>
+                <th style="width: 6%;">DL数</th>
+                <th style="width: 14%;">投稿日</th>
+                <th style="width: 12%;">MIMEタイプ</th>
+                <th style="width: 5%;">削除</th>
+            </tr>
+        </thead>
+        <tbody id="tableBody">
+            <!-- データ挿入箇所 -->
+        </tbody>
+    </table>
+
+    <script>
+        async function loadList() {
+            try {
+                const res = await fetch('/api/list?t=' + new Date().getTime());
+                const data = await res.json();
+                const tbody = document.getElementById('tableBody');
+                if (!tbody) return;
+                tbody.innerHTML = '';
+
+                data.forEach(item => {
+                    const tr = document.createElement('tr');
+                    tr.innerHTML = `
+                            <!-- ★ここを直接 item.url (upload.cgi) に飛ぶように変更しました -->
+                            <td><a class="file-link" href="${item.url}" target="_blank" onclick="onViewPdf()">📄 ${item.fileName}</a></td>
+                            <td><input type="text" class="url-input" value="${item.url}" readonly onclick="this.select()"></td>
+                            <td>${item.sizeKb}KB</td>
+                            <td style="text-align:left;">${item.comment}</td>
+                            <td><b>${item.viewCount}</b></td>
+                            <td>${item.createdAt}</td>
+                            <td>${item.mimeType}</td>
+                            <td><button class="btn-delete" onclick="deleteItem('${item.id}')">❌</button></td>
+                        `;
+                    tbody.appendChild(tr);
+                });
+            } catch (e) {
+                console.error(e);
+            }
+        }
+
+        function onViewPdf() {
+            setTimeout(() => {
+                loadList();
+            }, 1000);
+        }
+
+        async function uploadFile() {
+            const fileInput = document.getElementById('fileInput');
+            if (!fileInput.files[0]) {
+                alert('ファイルを選択してください');
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append('file', fileInput.files[0]);
+            formData.append('comment', document.getElementById('commentInput').value);
+            formData.append('deleteKey', document.getElementById('deleteKeyInput').value);
+            formData.append('passKey', document.getElementById('passKeyInput').value);
+
+            const res = await fetch('/api/upload', {
+                method: 'POST',
+                body: formData
+            });
+
+            if (res.ok) {
+                document.getElementById('uploadForm').reset();
+                loadList();
+            } else {
+                alert('アップロードに失敗しました。');
+            }
+        }
+
+        async function deleteItem(id) {
+            const key = prompt('削除キーを入力してください:');
+            if (key === null) return;
+
+            const formData = new FormData();
+            formData.append('deleteKey', key);
+
+            const res = await fetch(`/api/delete/${id}`, {
+                method: 'POST',
+                body: formData
+            });
+
+            if (res.ok) {
+                loadList();
+            } else {
+                alert('削除キーが正しくありません。');
+            }
+        }
+
+        loadList();
+    </script>
+</body>
+</html>
